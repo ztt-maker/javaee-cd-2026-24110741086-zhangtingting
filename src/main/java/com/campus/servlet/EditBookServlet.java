@@ -1,8 +1,9 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
 import com.campus.entity.Book;
 import com.campus.entity.User;
+import com.campus.service.BookService;
+import com.campus.service.ServiceResult;
 import com.campus.util.UploadUtil;
 
 import javax.servlet.ServletException;
@@ -14,14 +15,14 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * 编辑教材 Servlet
+ * 编辑教材 Servlet（控制层）
  * GET  /editBook?id=1 → 查询教材并打开编辑页（只能编辑自己发布的）
  * POST /editBook      → 保存修改；未重新选择图片时保留原图
  */
 @WebServlet("/editBook")
 public class EditBookServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
+    private final BookService bookService = new BookService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -29,7 +30,7 @@ public class EditBookServlet extends HttpServlet {
         try {
             int id = Integer.parseInt(request.getParameter("id"));
             User loginUser = (User) request.getSession().getAttribute("user");
-            Book book = bookDao.findById(id);
+            Book book = bookService.findById(id);
 
             if (book == null || loginUser == null || !book.getUserId().equals(loginUser.getId())) {
                 request.getSession().setAttribute("msg", "教材不存在或无权编辑");
@@ -53,7 +54,7 @@ public class EditBookServlet extends HttpServlet {
             int id = Integer.parseInt(trim(data.get("id")));
 
             User loginUser = (User) request.getSession().getAttribute("user");
-            Book old = bookDao.findById(id);
+            Book old = bookService.findById(id);
             if (old == null || loginUser == null || !old.getUserId().equals(loginUser.getId())) {
                 request.getSession().setAttribute("msg", "教材不存在或无权编辑");
                 response.sendRedirect(request.getContextPath() + "/myBooks");
@@ -69,50 +70,38 @@ public class EditBookServlet extends HttpServlet {
             book.setSubject(trim(data.get("subject")));
             book.setBookCondition(trim(data.get("bookCondition")));
             book.setDescription(trim(data.get("description")));
-            book.setUserId(old.getUserId());
 
-            String error = null;
-            double price = 0;
-            int stock = 1;
             try {
-                price = Double.parseDouble(trim(data.get("price")));
-                stock = Integer.parseInt(trim(data.get("stock")));
+                book.setPrice(Double.parseDouble(trim(data.get("price"))));
+                book.setStock(Integer.parseInt(trim(data.get("stock"))));
             } catch (NumberFormatException e) {
-                error = "价格和库存必须填写数字";
+                forwardError(request, response, "价格和库存必须填写数字", book);
+                return;
             }
-            book.setPrice(price);
-            book.setStock(stock);
 
             // 没有上传新图片时使用原图
             String image = data.get("image");
             book.setImage(image == null || image.trim().isEmpty() ? old.getImage() : image);
 
-            if (error == null && book.getName().isEmpty()) {
-                error = "教材名称不能为空";
-            } else if (error == null && price <= 0) {
-                error = "价格必须大于 0";
-            } else if (error == null && stock < 1) {
-                error = "库存至少为 1";
-            }
-
-            if (error != null) {
-                request.setAttribute("error", error);
-                request.setAttribute("book", book);
-                request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
+            ServiceResult result = bookService.update(book, loginUser.getId());
+            if (!result.isSuccess()) {
+                forwardError(request, response, result.getMessage(), book);
                 return;
             }
-
-            if (bookDao.update(book)) {
-                request.getSession().setAttribute("msg", "修改成功");
-            } else {
-                request.getSession().setAttribute("msg", "修改失败，请稍后重试");
-            }
+            request.getSession().setAttribute("msg", result.getMessage());
             response.sendRedirect(request.getContextPath() + "/myBooks");
         } catch (Exception e) {
             e.printStackTrace();
             request.getSession().setAttribute("msg", "修改失败：图片格式不支持或文件超过 5MB");
             response.sendRedirect(request.getContextPath() + "/myBooks");
         }
+    }
+
+    private void forwardError(HttpServletRequest request, HttpServletResponse response,
+                              String error, Book book) throws ServletException, IOException {
+        request.setAttribute("error", error);
+        request.setAttribute("book", book);
+        request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
     }
 
     private String trim(String value) {

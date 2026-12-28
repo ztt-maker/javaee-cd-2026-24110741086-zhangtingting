@@ -164,6 +164,28 @@ public class OrderDao {
         return false;
     }
 
+    /**
+     * 仅当订单仍处于 0-待确认 时才更新到目标状态，防止并发重复处理。
+     * 影响行数为 0 表示状态已被其他请求修改。
+     */
+    public boolean updateStatusFromPending(int orderId, int status) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ? AND status = 0";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, status);
+            ps.setInt(2, orderId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.close(conn, ps);
+        }
+        return false;
+    }
+
     /** 联表查询的公共部分：订单 + 教材名 + 买家名 */
     private String baseSql() {
         return "SELECT o.*, b.name AS book_name, u.name AS buyer_name FROM orders o "

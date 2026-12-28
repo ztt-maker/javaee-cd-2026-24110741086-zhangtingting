@@ -1,8 +1,8 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
 import com.campus.entity.Book;
 import com.campus.entity.User;
+import com.campus.service.BookService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -14,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 我的发布 Servlet
+ * 我的发布 Servlet（控制层）
  * 查询当前登录用户发布的所有教材（包含已下架），转发到 myBook.jsp
  */
 @WebServlet("/myBooks")
 public class BookListServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
+    private final BookService bookService = new BookService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -29,7 +29,7 @@ public class BookListServlet extends HttpServlet {
         try {
             User loginUser = (User) request.getSession().getAttribute("user");
             if (loginUser != null) {
-                books = bookDao.findByUserId(loginUser.getId());
+                books = bookService.findByUserId(loginUser.getId());
             }
         } catch (Exception e) {
             e.printStackTrace();

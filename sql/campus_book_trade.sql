@@ -1,8 +1,10 @@
 /* =============================================================
- * 校园二手教材交易系统 - 数据库脚本（JavaEE 期末作业版）
+ * 校园二手教材交易系统 - 数据库脚本（课程设计版 v1.1）
  * 数据库：MySQL 5.7 / 8.0
  * 表名：user（用户）、book（教材）、orders（订单）、comment（评价）
  * 说明：整个文件可直接全部执行；表名 user / comment 为关键字，SQL 中统一加反引号
+ * 约束增强：comment 增加 (user_id, book_id) 唯一索引，将“每人每书仅评价一次”
+ *          下沉到数据库，兜底并发场景；orders/book 增加联合索引匹配常用查询
  * ============================================================= */
 
 DROP DATABASE IF EXISTS campus_book_trade;
@@ -34,7 +36,7 @@ CREATE TABLE `user` (
  * 2. 教材表 book
  * user_id：发布人（卖家）
  * status：1-上架 0-下架
- * image：封面图相对路径，如 upload/xxx.jpg
+ * image：封面图相对路径，如 images/xxx.jpg（由 UploadUtil 写入 Web 根目录 images/）
  * ------------------------------------------------------------- */
 CREATE TABLE book (
     id             INT           NOT NULL AUTO_INCREMENT COMMENT '教材ID',
@@ -54,6 +56,7 @@ CREATE TABLE book (
     PRIMARY KEY (id),
     KEY idx_user (user_id),
     KEY idx_name (name),
+    KEY idx_status_time (status, create_time),
     CONSTRAINT fk_book_user FOREIGN KEY (user_id) REFERENCES `user` (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='教材表';
 
@@ -74,6 +77,7 @@ CREATE TABLE orders (
     PRIMARY KEY (id),
     KEY idx_buyer (buyer_user_id),
     KEY idx_book (book_id),
+    KEY idx_buyer_book_status (buyer_user_id, book_id, status),
     CONSTRAINT fk_orders_book  FOREIGN KEY (book_id)       REFERENCES book (id),
     CONSTRAINT fk_orders_buyer FOREIGN KEY (buyer_user_id) REFERENCES `user` (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='订单表';
@@ -92,6 +96,7 @@ CREATE TABLE `comment` (
     PRIMARY KEY (id),
     KEY idx_book (book_id),
     KEY idx_user (user_id),
+    UNIQUE KEY uk_user_book (user_id, book_id),
     CONSTRAINT fk_comment_book FOREIGN KEY (book_id) REFERENCES book (id),
     CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES `user` (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='评价表';

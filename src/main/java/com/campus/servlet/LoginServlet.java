@@ -1,8 +1,7 @@
 package com.campus.servlet;
 
-import com.campus.dao.UserDao;
 import com.campus.entity.User;
-import com.campus.util.MD5Util;
+import com.campus.service.UserService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -12,14 +11,14 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 /**
- * 登录 Servlet
+ * 登录 Servlet（控制层）
  * GET  /login  → 打开登录页
- * POST /login  → 校验账号密码，成功则把 User 存入 session
+ * POST /login  → 调用 UserService 校验账号密码，成功则把 User 存入 session
  */
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
-    private final UserDao userDao = new UserDao();
+    private final UserService userService = new UserService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -35,7 +34,6 @@ public class LoginServlet extends HttpServlet {
         String username = request.getParameter("username");
         String password = request.getParameter("password");
 
-        // 1. 基本校验
         if (username == null || username.trim().isEmpty()
                 || password == null || password.isEmpty()) {
             request.setAttribute("error", "用户名和密码不能为空");
@@ -44,11 +42,8 @@ public class LoginServlet extends HttpServlet {
         }
 
         try {
-            // 2. 密码加密后到数据库比对
-            User user = userDao.login(username.trim(), MD5Util.md5(password));
-
+            User user = userService.login(username, password);
             if (user != null) {
-                // 3. 登录成功：用户对象存入 session
                 request.getSession().setAttribute("user", user);
                 response.sendRedirect(request.getContextPath() + "/index");
             } else {

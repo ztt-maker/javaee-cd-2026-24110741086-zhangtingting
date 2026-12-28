@@ -1,8 +1,9 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
 import com.campus.entity.Book;
 import com.campus.entity.User;
+import com.campus.service.BookService;
+import com.campus.service.ServiceResult;
 import com.campus.util.UploadUtil;
 import org.apache.commons.fileupload.FileUploadBase;
 
@@ -15,16 +16,14 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * 发布教材 Servlet
+ * 发布教材 Servlet（控制层）
  * GET  /addBook → 打开发布页面
- * POST /addBook → 接收表单 + 图片，发布人自动取 session 中的登录用户
- *
- * 图片由 UploadUtil 保存到项目 images 目录，数据库只存相对路径
+ * POST /addBook → 解析表单与图片，调用 BookService 完成校验与入库
  */
 @WebServlet("/addBook")
 public class AddBookServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
+    private final BookService bookService = new BookService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -45,7 +44,6 @@ public class AddBookServlet extends HttpServlet {
             request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
             return;
         } catch (IllegalArgumentException e) {
-            // 非图片格式
             request.setAttribute("error", e.getMessage());
             request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
             return;
@@ -56,7 +54,7 @@ public class AddBookServlet extends HttpServlet {
             return;
         }
 
-        // 2. 组装教材对象
+        // 2. 组装教材对象（价格与库存解析失败回显表单）
         Book book = new Book();
         book.setName(trim(data.get("name")));
         book.setAuthor(trim(data.get("author")));
@@ -65,59 +63,43 @@ public class AddBookServlet extends HttpServlet {
         book.setSubject(trim(data.get("subject")));
         book.setBookCondition(trim(data.get("bookCondition")));
         book.setDescription(trim(data.get("description")));
-        book.setImage(data.get("image")); // 没传图片时为 null，页面会显示“暂无封面”
+        book.setImage(data.get("image"));
 
-        String error = null;
-        double price = 0;
-        int stock = 1;
         try {
-            price = Double.parseDouble(trim(data.get("price")));
-            stock = Integer.parseInt(trim(data.get("stock")));
+            book.setPrice(Double.parseDouble(trim(data.get("price"))));
+            book.setStock(Integer.parseInt(trim(data.get("stock"))));
         } catch (NumberFormatException e) {
-            error = "价格和库存必须填写数字";
-        }
-        book.setPrice(price);
-        book.setStock(stock);
-
-        if (error == null && book.getName().isEmpty()) {
-            error = "教材名称不能为空";
-        } else if (error == null && price <= 0) {
-            error = "价格必须大于 0";
-        } else if (error == null && stock < 1) {
-            error = "库存至少为 1";
-        }
-
-        if (error != null) {
-            request.setAttribute("error", error);
-            request.setAttribute("book", book); // 回显已填内容
-            request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
+            forwardError(request, response, "价格和库存必须填写数字", book);
             return;
         }
 
-        // 3. 发布人取当前登录用户（权限校验：未登录会被 LoginFilter 拦截）
+        // 3. 发布人取当前登录用户（未登录会被 LoginFilter 拦截）
         User loginUser = (User) request.getSession().getAttribute("user");
         if (loginUser == null) {
             response.sendRedirect(request.getContextPath() + "/login.jsp");
             return;
         }
-        book.setUserId(loginUser.getId());
 
-        // 4. 入库
+        // 4. 由 BookService 校验业务规则并入库
         try {
-            if (bookDao.add(book)) {
-                request.getSession().setAttribute("msg", "教材发布成功");
+            ServiceResult result = bookService.publish(book, loginUser.getId());
+            if (result.isSuccess()) {
+                request.getSession().setAttribute("msg", result.getMessage());
                 response.sendRedirect(request.getContextPath() + "/myBooks");
             } else {
-                request.setAttribute("error", "发布失败，请稍后重试");
-                request.setAttribute("book", book);
-                request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
+                forwardError(request, response, result.getMessage(), book);
             }
         } catch (Exception e) {
             e.printStackTrace();
-            request.setAttribute("error", "发布失败：" + e.getMessage());
-            request.setAttribute("book", book);
-            request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
+            forwardError(request, response, "发布失败：" + e.getMessage(), book);
         }
+    }
+
+    private void forwardError(HttpServletRequest request, HttpServletResponse response,
+                              String error, Book book) throws ServletException, IOException {
+        request.setAttribute("error", error);
+        request.setAttribute("book", book);
+        request.getRequestDispatcher("/publishBook.jsp").forward(request, response);
     }
 
     private String trim(String value) {

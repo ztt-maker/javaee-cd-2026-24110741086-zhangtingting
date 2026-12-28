@@ -1,11 +1,10 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
-import com.campus.dao.CommentDao;
-import com.campus.dao.OrderDao;
 import com.campus.entity.Book;
 import com.campus.entity.Comment;
 import com.campus.entity.User;
+import com.campus.service.BookService;
+import com.campus.service.CommentService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -15,25 +14,25 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * 教材详情 Servlet
- * 未登录也可以浏览；页面下方展示该教材的全部评价
- * 若当前用户有该教材的已完成订单且还没评价过，页面会显示评价表单
+ * 教材详情 Servlet（控制层）
+ * 未登录也可以浏览；页面下方展示该教材的全部评价与均分；
+ * 生成一次性下单令牌防止重复提交，并判断当前用户能否评价。
  */
 @WebServlet("/bookDetail")
 public class BookDetailServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
-    private final CommentDao commentDao = new CommentDao();
-    private final OrderDao orderDao = new OrderDao();
+    private final BookService bookService = new BookService();
+    private final CommentService commentService = new CommentService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         try {
             int id = Integer.parseInt(request.getParameter("id"));
-            Book book = bookDao.findById(id);
+            Book book = bookService.findById(id);
 
             if (book == null) {
                 request.getSession().setAttribute("msg", "教材不存在或已被删除");
@@ -41,34 +40,22 @@ public class BookDetailServlet extends HttpServlet {
                 return;
             }
 
-            // 查询评价并计算平均分
             List<Comment> comments = new ArrayList<>();
             double avgScore = 0;
             try {
-                comments = commentDao.findByBookId(id);
-                if (!comments.isEmpty()) {
-                    int sum = 0;
-                    for (Comment c : comments) {
-                        sum += c.getScore();
-                    }
-                    avgScore = (double) sum / comments.size();
-                    avgScore = Math.round(avgScore * 10) / 10.0; // 保留一位小数
-                }
+                comments = commentService.findByBookId(id);
+                avgScore = commentService.averageScore(comments);
             } catch (Exception e) {
                 e.printStackTrace(); // 评价查询失败不影响教材展示
             }
 
-            // 判断当前用户能否评价：已登录 + 有已完成订单 + 还没评价过
             User loginUser = (User) request.getSession().getAttribute("user");
-            boolean canComment = false;
-            if (loginUser != null) {
-                try {
-                    canComment = orderDao.hasFinishedOrder(loginUser.getId(), id)
-                            && !commentDao.existsByUserAndBook(loginUser.getId(), id);
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
+            boolean canComment = loginUser != null && commentService.canComment(loginUser.getId(), id);
+
+            // 为下单表单下发一次性令牌，与 CreateOrderServlet 配合防止重复提交
+            String orderToken = UUID.randomUUID().toString();
+            request.getSession().setAttribute("orderToken", orderToken);
+            request.setAttribute("orderToken", orderToken);
 
             request.setAttribute("book", book);
             request.setAttribute("comments", comments);

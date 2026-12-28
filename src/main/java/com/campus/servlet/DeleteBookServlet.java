@@ -1,8 +1,8 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
-import com.campus.entity.Book;
 import com.campus.entity.User;
+import com.campus.service.BookService;
+import com.campus.service.ServiceResult;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -12,13 +12,13 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 /**
- * 删除教材 Servlet
- * 只能删除自己发布的教材；若该教材已被订单引用，外键会阻止删除，页面给出提示
+ * 删除教材 Servlet（控制层）
+ * 只能删除自己发布的教材；若该教材已被订单引用，由 BookService 给出提示
  */
 @WebServlet("/deleteBook")
 public class DeleteBookServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
+    private final BookService bookService = new BookService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -26,14 +26,11 @@ public class DeleteBookServlet extends HttpServlet {
         try {
             int id = Integer.parseInt(request.getParameter("id"));
             User loginUser = (User) request.getSession().getAttribute("user");
-            Book book = bookDao.findById(id);
-
-            if (book == null || loginUser == null || !book.getUserId().equals(loginUser.getId())) {
-                request.getSession().setAttribute("msg", "教材不存在或无权删除");
-            } else if (bookDao.delete(id)) {
-                request.getSession().setAttribute("msg", "删除成功");
+            if (loginUser == null) {
+                request.getSession().setAttribute("msg", "请先登录后再操作");
             } else {
-                request.getSession().setAttribute("msg", "删除失败：该教材已有订单记录，不能直接删除");
+                ServiceResult result = bookService.delete(id, loginUser.getId());
+                request.getSession().setAttribute("msg", result.getMessage());
             }
         } catch (Exception e) {
             e.printStackTrace();

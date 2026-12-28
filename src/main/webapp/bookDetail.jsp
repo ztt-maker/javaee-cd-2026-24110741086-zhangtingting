@@ -120,6 +120,7 @@
                                 <form action="${pageContext.request.contextPath}/createOrder" method="post"
                                       class="d-flex gap-2 align-items-center flex-wrap">
                                     <input type="hidden" name="bookId" value="${book.id}">
+                                    <input type="hidden" name="orderToken" value="${orderToken}">
                                     <label class="form-label mb-0">数量</label>
                                     <input type="number" class="form-control" name="quantity" value="1"
                                            min="1" max="${book.stock}" style="width: 90px;">

@@ -41,6 +41,26 @@ public class CommentDao {
         return false;
     }
 
+    /**
+     * 新增评价（事务版）：不吞掉 SQLException，交由 Service 层捕获并回滚事务，
+     * 使数据库唯一索引 uk_user_book 能够真正兜底并发重复评价。
+     */
+    public boolean addStrict(Comment comment) throws SQLException {
+        String sql = "INSERT INTO `comment` (book_id, user_id, score, content) VALUES (?, ?, ?, ?)";
+        Connection conn = DBUtil.getConnection();
+        PreparedStatement ps = null;
+        try {
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, comment.getBookId());
+            ps.setInt(2, comment.getUserId());
+            ps.setInt(3, comment.getScore() == null ? 5 : comment.getScore());
+            ps.setString(4, comment.getContent());
+            return ps.executeUpdate() > 0;
+        } finally {
+            DBUtil.close(conn, ps);
+        }
+    }
+
     /** 根据教材ID查询该教材的全部评价（详情页使用，带出评价人姓名） */
     public List<Comment> findByBookId(int bookId) {
         String sql = "SELECT c.*, u.name AS user_name FROM `comment` c "

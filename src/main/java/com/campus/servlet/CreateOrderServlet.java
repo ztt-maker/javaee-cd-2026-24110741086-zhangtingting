@@ -1,28 +1,26 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
-import com.campus.dao.OrderDao;
-import com.campus.entity.Book;
-import com.campus.entity.Order;
 import com.campus.entity.User;
+import com.campus.service.OrderService;
+import com.campus.service.ServiceResult;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 import java.io.IOException;
 
 /**
- * 下单 Servlet
- * POST /createOrder → 校验教材、库存、身份后生成订单，初始状态为 0-待确认
- * 未登录用户会被 LoginFilter 拦截
+ * 下单 Servlet（控制层）
+ * POST /createOrder → 校验一次性令牌防重复提交，再由 OrderService 在事务内完成下单。
+ * 未登录用户会被 LoginFilter 拦截。
  */
 @WebServlet("/createOrder")
 public class CreateOrderServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
-    private final OrderDao orderDao = new OrderDao();
+    private final OrderService orderService = new OrderService();
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -45,60 +43,32 @@ public class CreateOrderServlet extends HttpServlet {
             return;
         }
 
-        Book book = bookDao.findById(bookId);
-
-        // 1. 各种校验，失败统一回到详情页提示
-        String error = null;
-        if (book == null) {
-            error = "教材不存在";
-        } else if (book.getStatus() == null || book.getStatus() != 1) {
-            error = "该教材已下架，无法下单";
-        } else if (book.getUserId().equals(loginUser.getId())) {
-            error = "不能购买自己发布的教材";
-        } else if (quantity < 1) {
-            error = "购买数量至少为 1";
-        } else if (book.getStock() < quantity) {
-            error = "库存不足，当前仅剩 " + book.getStock() + " 本";
-        }
-
-        if (error != null) {
-            request.getSession().setAttribute("msg", error);
+        // 防重复提交：详情页下发一次性令牌，提交后立即消费，刷新或重放会被拒绝
+        HttpSession session = request.getSession();
+        String token = request.getParameter("orderToken");
+        Object expected = session.getAttribute("orderToken");
+        if (expected == null || !expected.equals(token)) {
+            session.setAttribute("msg", "请勿重复提交订单，请返回详情页重新下单");
             redirectDetail(response, request, bookId);
             return;
         }
+        session.removeAttribute("orderToken");
 
         try {
-            // 2. 扣减库存（带条件更新，防止超卖）
-            if (!bookDao.reduceStock(bookId, quantity)) {
-                request.getSession().setAttribute("msg", "手慢了，库存不足");
-                redirectDetail(response, request, bookId);
-                return;
-            }
-
-            // 3. 生成订单，状态 0-待确认
-            Order order = new Order();
-            order.setBookId(bookId);
-            order.setBuyerUserId(loginUser.getId());
-            order.setPrice(book.getPrice());
-            order.setQuantity(quantity);
-
-            if (orderDao.add(order)) {
-                request.getSession().setAttribute("msg", "下单成功，请在“我的订单”中查看");
+            ServiceResult result = orderService.createOrder(bookId, loginUser.getId(), quantity);
+            session.setAttribute("msg", result.getMessage());
+            if (result.isSuccess()) {
                 response.sendRedirect(request.getContextPath() + "/myOrders");
             } else {
-                bookDao.addStock(bookId, quantity); // 下单失败，恢复库存
-                request.getSession().setAttribute("msg", "下单失败，请稍后重试");
                 redirectDetail(response, request, bookId);
             }
         } catch (Exception e) {
             e.printStackTrace();
-            bookDao.addStock(bookId, quantity);
-            request.getSession().setAttribute("msg", "下单失败，请稍后重试");
+            session.setAttribute("msg", "下单失败，请稍后重试");
             redirectDetail(response, request, bookId);
         }
     }
 
-    /** 回到教材详情页 */
     private void redirectDetail(HttpServletResponse response, HttpServletRequest request, int bookId)
             throws IOException {
         response.sendRedirect(request.getContextPath() + "/bookDetail?id=" + bookId);

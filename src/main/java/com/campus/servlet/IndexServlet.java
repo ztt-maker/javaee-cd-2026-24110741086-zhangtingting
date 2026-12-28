@@ -1,7 +1,7 @@
 package com.campus.servlet;
 
-import com.campus.dao.BookDao;
 import com.campus.entity.Book;
+import com.campus.service.BookService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -13,13 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 首页 Servlet
- * 查询上架教材列表；带 keyword 参数时按教材名称模糊搜索
+ * 首页 Servlet（控制层）
+ * 仅解析请求参数并调用 BookService，查询上架教材列表；带 keyword 时按书名模糊搜索
  */
 @WebServlet("/index")
 public class IndexServlet extends HttpServlet {
 
-    private final BookDao bookDao = new BookDao();
+    private final BookService bookService = new BookService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -27,20 +27,12 @@ public class IndexServlet extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
 
         String keyword = request.getParameter("keyword");
-        if (keyword == null) {
-            keyword = "";
-        }
-        keyword = keyword.trim();
+        keyword = keyword == null ? "" : keyword.trim();
 
         List<Book> books;
         try {
-            if (keyword.isEmpty()) {
-                books = bookDao.findAll();
-            } else {
-                books = bookDao.search(keyword);
-            }
+            books = bookService.search(keyword);
         } catch (Exception e) {
-            // 简单处理：查询失败时给空列表，页面不会 500
             e.printStackTrace();
             books = new ArrayList<>();
             request.setAttribute("error", "教材加载失败，请刷新重试");
