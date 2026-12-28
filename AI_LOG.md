@@ -9,11 +9,15 @@
 | 1 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 梳理仓库源码与业务规则，核对文档与代码一致性 | 阅读 `src/main/java`、`web.xml`、JSP 与 SQL，输出 Servlet 映射、Filter 鉴权、DAO SQL、业务规则及与 README 声称功能的差异 | 形成技术事实清单，指出 README 尾部 6 条"新增"与代码不符、无分类筛选/分页/收藏/个人中心、跨 DAO 无事务、评价唯一性仅应用层校验等 | 采纳：据此清理 README 中与实际实现不符的条目，改写为"已知限制"；所有功能声称均以源码为证据，未虚构能力 | `README.md` |
 | 2 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 撰写课程设计交付文档（需求规格说明书、架构设计说明书、数据库设计说明书、接口清单、测试报告） | 依据四份课程设计教学文件与仓库真实代码，按"边界/角色/流程/异常/非功能"维度编写需求，按 ADR 格式记录架构决策及备选方案取舍，按真实表结构写数据库设计，编写覆盖主流程与异常路径的测试用例集 | 生成 `docs/需求/需求规格说明书.md`、`docs/设计/架构设计说明书.md`、`docs/设计/数据库设计说明书.md`、`docs/设计/接口清单.md`、`docs/测试/测试报告.md` | 采纳并复核：全部需求、接口、表结构、业务规则逐项对应具体类名与方法名；未实现能力在"系统边界/已知限制"中如实披露；测试执行结果留空由本人实测填写；架构与需求评审记录、标签时间留待按平台真实记录补填 | `docs/` 目录下各文档 |
 | 3 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 编写 AI 工具使用声明与 AI 留痕模板 | 按课程 L1/L2/L3 分级与 AI_LOG 要素设计记录表 | `README.md`「AI 工具使用声明」章节与本文件 | 采纳：明确本版本 AI 仅用于代码梳理与文档撰写辅助，未生成核心业务代码；本人须补记后续实际 AI 协作 | `README.md`、`AI_LOG.md` |
+| 4 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 按考核评分要点改造为三层架构并引入事务 | 对照评分要点"控制/业务/数据三层职责清晰、无跨层调用""事务边界正确"，设计 Service 层与 ThreadLocal 事务模板，将业务规则从 Servlet 迁移至 Service | 新增 `com.campus.service`（4 个 Service + ServiceResult），改造 `DBUtil` 支持 `executeInTransaction`，重写 18 个 Servlet 使其只依赖 Service；`OrderService` 下单/取消订单与 `CommentService` 评价纳入事务；新增一次性下单令牌防重复提交 | 采纳并复核：编译通过；原有业务规则全部保留；Servlet 不再直连 DAO；事务模板保证跨 DAO 原子性；本人须在答辩中解释 ADR-06/07/08 与调用链 | `src/main/java/com/campus/service/`、`util/DBUtil.java`、`servlet/`、`webapp/bookDetail.jsp` |
+| 5 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 增强数据库约束与索引 | 为评价唯一性补数据库兜底，为高频查询补联合索引 | `sql/campus_book_trade.sql` 增加 `uk_user_book (user_id, book_id)`、`idx_buyer_book_status`、`idx_status_time`；`OrderDao` 增加条件状态更新；`CommentDao` 增加事务版 `addStrict` | 采纳：`CommentService` 捕获唯一约束冲突并返回"已评价过"；本人须按新脚本重建数据库后执行 TC-34 验证 | `sql/campus_book_trade.sql`、`dao/OrderDao.java`、`dao/CommentDao.java` |
+| 6 | 2026-12-28 | CodeBuddy（Claude Opus 6） | L2 | 同步课程设计文档并补充答辩材料 | 依据改造后的真实代码更新架构、需求、数据库、接口、测试文档与 AI_LOG，并准备答辩演示脚本、AI 使用说明、PPT 大纲 | 更新 `README.md` 与 `docs/` 全部文档（新增用例图/模块图/时序图/部署图、ADR-07/08、事务与约束说明）；新增 `docs/答辩/` 材料 | 采纳并复核：文档与代码逐项对齐；评审记录、标签时间、测试执行结果仍留空由本人按真实情况补填 | `README.md`、`docs/`、`AI_LOG.md` |
 
 ## 未采纳的 AI 建议与原因
 
 - 未采纳"为 README 6 条新增功能补写对应代码以匹配提交信息"的建议：该做法会凭空制造无依据的功能，且违反"文档与代码一致"及答辩需解释核心实现的要求；改为删除不实条目并在"已知限制"中如实说明。
 - 未采纳"预填测试执行结果与缺陷修复率"的建议：测试结果与缺陷须来自真实执行，不得伪造（对应课程考核中"伪造运行结果/测试数据"一票否决条款）。
+- 未采纳"引入 Spring 事务注解或 ORM"的建议：课程基线为 JDK 8 + Tomcat 9 + 原生 JDBC，引入会违背 ADR-01 且加大答辩解释成本；改用 `DBUtil` ThreadLocal 事务模板达成同样的事务一致性目标。
 
 ## 本人确认
 

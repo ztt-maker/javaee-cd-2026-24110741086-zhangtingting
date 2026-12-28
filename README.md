@@ -9,8 +9,9 @@ JavaEE 8 课程项目：面向校内学生的二手教材发布、浏览、下�
 | 运行环境 | JDK 8（Temurin 1.8.0_504） | 课程基线 JDK 8/11 |
 | Web 容器 | **Tomcat 9.0.x** | 仅支持 `javax.servlet`，**不可使用 Tomcat 10/11** |
 | 构建工具 | Maven 3.9.14 | 打包方式 `war`，`finalName=campus-book-trade` |
-| Web 层 | Servlet 4.0（`javax.servlet.*`）+ JSP 2.3 + JSTL 1.2 | 注解式 `@WebServlet` / `@WebFilter` |
-| 持久层 | 原生 JDBC + `PreparedStatement` | 无 ORM，`DBUtil` 统一取连接与关资源 |
+| Web 层 | Servlet 4.0（`javax.servlet.*`）+ JSP 2.3 + JSTL 1.2 | 注解式 `@WebServlet` / `@WebFilter`；控制层只依赖 Service |
+| 业务层 | `com.campus.service` + `DBUtil` 事务模板 | 承载业务规则与事务，Servlet 不直连 DAO |
+| 持久层 | 原生 JDBC + `PreparedStatement` | 无 ORM，`DBUtil` 统一取连接、关资源与事务连接复用 |
 | 数据库 | MySQL 8.0（脚本兼容 5.7/9.0） | 库名 `campus_book_trade`，utf8mb4 |
 | 文件上传 | commons-fileupload 1.5 + commons-io 2.11.0 | 封面图存 `webapps/<应用>/images` |
 
@@ -41,17 +42,20 @@ campus-book-trade
 ├── Dockerfile                   Tomcat 9 运行镜像
 ├── docker-compose.yml           MySQL 8 + 应用一键启动
 ├── DEPLOY.md                    从零复现部署手册
+├── docs/                        课程设计交付文档（需求、设计、测试、答辩）
 ├── sql/
 │   ├── campus_book_trade.sql    建库建表 + 三条测试账号
 │   └── add_sample_books.sql     可选：样例教材数据
+├── AI_LOG.md                    AI 协作留痕
 ├── deploy/nginx.conf            可选：80 端口反向代理
 └── src/main/
     ├── java/com/campus/
     │   ├── entity/              实体类
-    │   ├── dao/                 JDBC 数据访问
-    │   ├── servlet/             控制器
+    │   ├── dao/                 JDBC 数据访问（只被 service 调用）
+    │   ├── service/             业务层：规则校验与事务（User/Book/Order/CommentService）
+    │   ├── servlet/             控制层（只调用 service，不直连 dao）
     │   ├── filter/              登录拦截、管理员鉴权
-    │   └── util/                DBUtil、MD5Util、UploadUtil
+    │   └── util/                DBUtil（含事务模板）、MD5Util、UploadUtil
     ├── resources/db.properties  数据库连接配置（支持环境变量覆盖）
     └── webapp/                  JSP 页面、CSS、封面图
 ```
@@ -98,12 +102,13 @@ campus-book-trade
 | `docs/设计/数据库设计说明书.md` | E-R 模型、表结构、约束与索引设计 |
 | `docs/设计/接口清单.md` | Servlet/HTTP 接口路径、参数、返回与错误码 |
 | `docs/测试/测试报告.md` | 测试用例集与执行结果、缺陷与回归记录 |
+| `docs/答辩/` | 答辩演示脚本、AI 使用说明、答辩 PPT 大纲 |
 | `AI_LOG.md` | AI 协作留痕（时间、工具、目的、提示要点、采纳与修改情况） |
 | `DEPLOY.md` | 从零复现部署手册 |
 
 ## AI 工具使用声明
 
-本项目允许使用 AI 编程工具辅助开发，所用工具与实质性协作均须在 `AI_LOG.md` 中逐条留痕。当前已登记的 AI 协作用途为：代码与文档一致性梳理、课程设计交付文档（需求、架构与数据库、接口清单、测试报告）撰写辅助；所有需求取舍、架构决策与最终代码由本人复核确认。若后续使用其他工具或生成核心代码，须同步补记 `AI_LOG.md`，并能在答辩中说明实现细节与修改理由。
+本项目允许使用 AI 编程工具辅助开发，所用工具与实质性协作均须在 `AI_LOG.md` 中逐条留痕。当前已登记的 AI 协作用途为：代码与文档一致性梳理、课程设计交付文档（需求、架构与数据库、接口清单、测试报告、答辩材料）撰写辅助、三层架构与事务改造辅助；所有需求取舍、架构决策与最终代码由本人复核确认。若后续使用其他工具或生成核心代码，须同步补记 `AI_LOG.md`，并能在答辩中说明实现细节与修改理由。
 
 ## 配对部署验证
 
@@ -117,6 +122,6 @@ campus-book-trade
 - 封面图保存在 `webapps/campus-book-trade/images`，重新部署 WAR 会丢失（`UploadUtil` 使用 `ServletContext.getRealPath`）。生产环境应改为外部上传目录 + Nginx 静态映射。
 - 会话存储在单机 Tomcat 内存中，多实例部署需引入 session 共享。
 - 数据库连接未使用连接池，演示规模下可接受。
-- 跨 DAO 的库存扣减与订单创建、订单取消与库存回滚未用事务包裹，非原子操作；评价唯一性仅在应用层校验，数据库未建 `(user_id, book_id)` 唯一约束。
+- 下单、取消订单、发布评价已由 Service 层在数据库事务内执行，库存与订单一致性由事务保障；`comment` 表建 `(user_id, book_id)` 唯一索引，防并发重复评价；下单表单使用一次性令牌防重复提交。
 - 尚未实现按分类筛选、分页、个人中心聚合页与收藏功能；搜索仅支持按书名模糊匹配，列表一次性返回全部结果。
 - 未引入 CSRF Token、验证码与登录失败次数限制，密码使用无盐 MD5。
