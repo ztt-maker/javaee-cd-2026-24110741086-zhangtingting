@@ -37,3 +37,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### 本地临时文件与 IDE 工作区映射 ###
+/.tmp/
+.idea/vcs.xml
