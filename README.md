@@ -7,7 +7,7 @@ JavaEE 8 课程项目：面向校内学生的二手教材发布、浏览、下�
 | 层次 | 技术 | 说明 |
 | --- | --- | --- |
 | 运行环境 | JDK 8（Temurin 1.8.0_504） | 课程基线 JDK 8/11 |
-| Web 容器 | **Tomcat 9.0.x** | 仅支持 `javax.servlet`，**不可使用 Tomcat 10/11** |
+| Web 容器 | **Tomcat 9.0.x** | 测试于 Tomcat 9.0.x（`Dockerfile` 固定 `tomcat:9.0-jdk8-temurin`，`pom.xml` 声明 `<tomcat.version>9.0.x</tomcat.version>`）；仅支持 `javax.servlet`，**不可使用 Tomcat 10/11** |
 | 构建工具 | Maven 3.9.14 | 打包方式 `war`，`finalName=campus-book-trade` |
 | Web 层 | Servlet 4.0（`javax.servlet.*`）+ JSP 2.3 + JSTL 1.2 | 注解式 `@WebServlet` / `@WebFilter`；控制层只依赖 Service |
 | 业务层 | `com.campus.service` + `DBUtil` 事务模板 | 承载业务规则与事务，Servlet 不直连 DAO |
@@ -43,7 +43,14 @@ campus-book-trade
 ├── Dockerfile                   Tomcat 9 运行镜像
 ├── docker-compose.yml           MySQL 8 + 应用一键启动
 ├── DEPLOY.md                    从零复现部署手册
-├── docs/                        课程设计交付文档（需求、设计、测试、答辩）
+├── docs/                        课程设计交付文档
+│   ├── 需求/需求规格说明书.md     边界、角色、用例、功能与非功能需求、验收标准
+│   ├── 设计/架构设计说明书.md     分层架构、模块图、ADR、事务管理、部署与 PNG 图片版
+│   ├── 设计/数据库设计说明书.md   E-R、表结构、约束与索引设计
+│   ├── 设计/接口清单.md           18 个 Servlet 路径、参数、鉴权与错误提示
+│   ├── 设计/images/               架构图、模块图、时序图、部署图的 PNG 版本
+│   ├── 测试/测试报告.md           测试用例集与执行结果、缺陷与回归记录
+│   └── 答辩/                      答辩 PPT 大纲、演示脚本、AI 使用说明、工程总结报告
 ├── sql/
 │   ├── campus_book_trade.sql    建库建表 + 三条测试账号
 │   └── add_sample_books.sql     可选：样例教材数据

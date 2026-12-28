@@ -14,6 +14,10 @@
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- 运行容器基线：JavaEE 8 使用 javax.servlet，必须 Tomcat 9.x，不能用 Tomcat 10/11。
+         Tomcat 由运行容器提供（servlet-api 为 provided），不打入 WAR；
+         容器镜像版本在 Dockerfile 中以 tomcat:9.0-jdk8-temurin 固定，此处显式声明便于核查。 -->
+    <tomcat.version>9.0.x</tomcat.version>
   </properties>
 
   <dependencies>
