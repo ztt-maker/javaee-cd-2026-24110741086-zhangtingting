@@ -27,11 +27,12 @@ JavaEE 8 课程项目：面向校内学生的二手教材发布、浏览、下�
 
 | 规则 | 实现位置 |
 | --- | --- |
-| 不能购买自己发布的教材 | `CreateOrderServlet` |
-| 下架教材不可下单、库存不足不可下单 | `CreateOrderServlet` + `BookDao.reduceStock` 条件更新防超卖 |
-| 下单失败/取消订单自动回滚库存 | `CreateOrderServlet`、`UpdateOrderStatusServlet` |
-| 只有买家本人、且订单为「待确认」才能改状态 | `UpdateOrderStatusServlet` |
-| 只有完成交易的教材才能评价，且每书仅能评价一次 | `AddCommentServlet` + `OrderDao.hasFinishedOrder` |
+| 不能购买自己发布的教材 | `OrderService.createOrder` |
+| 下架教材不可下单、库存不足不可下单 | `OrderService.createOrder` + `BookDao.reduceStock` 条件更新防超卖 |
+| 下单失败/取消订单事务回滚/恢复库存 | `OrderService.createOrder`、`OrderService.updateStatus`（`DBUtil.executeInTransaction`） |
+| 只有买家本人、且订单为「待确认」才能改状态 | `OrderService.updateStatus` + `OrderDao.updateStatusFromPending` |
+| 只有完成交易的教材才能评价，且每书仅能评价一次 | `CommentService.add` + `OrderDao.hasFinishedOrder` + `uk_user_book` 唯一索引 |
+| 防重复提交订单 | `CreateOrderServlet` 一次性 `orderToken` |
 | 普通用户不能访问 `/admin/*` | `AdminFilter` |
 
 ## 目录结构
