@@ -50,6 +50,9 @@ public class BookDetailServlet extends HttpServlet {
             }
 
             User loginUser = (User) request.getSession().getAttribute("user");
+            // 只要存在已完成订单就展示评价表单，重复评价由 CommentService.add 与唯一索引拦截并提示，
+            // 便于演示"每人每书仅评一次"的服务端校验；canComment 保留表示"尚未评价"
+            boolean hasFinishedOrder = loginUser != null && commentService.hasFinishedOrder(loginUser.getId(), id);
             boolean canComment = loginUser != null && commentService.canComment(loginUser.getId(), id);
 
             // 为下单表单下发一次性令牌，与 CreateOrderServlet 配合防止重复提交
@@ -61,6 +64,7 @@ public class BookDetailServlet extends HttpServlet {
             request.setAttribute("comments", comments);
             request.setAttribute("avgScore", avgScore);
             request.setAttribute("canComment", canComment);
+            request.setAttribute("hasFinishedOrder", hasFinishedOrder);
             request.getRequestDispatcher("/bookDetail.jsp").forward(request, response);
         } catch (Exception e) {
             e.printStackTrace();

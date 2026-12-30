@@ -62,8 +62,13 @@ public class CommentService {
 
     /** 判断用户当前是否可以评价该教材 */
     public boolean canComment(int userId, int bookId) {
-        return orderDao.hasFinishedOrder(userId, bookId)
+        return hasFinishedOrder(userId, bookId)
                 && !commentDao.existsByUserAndBook(userId, bookId);
+    }
+
+    /** 判断用户是否拥有该教材的已完成订单（控制评价表单是否展示） */
+    public boolean hasFinishedOrder(int userId, int bookId) {
+        return orderDao.hasFinishedOrder(userId, bookId);
     }
 
     public List<Comment> findByBookId(int bookId) {

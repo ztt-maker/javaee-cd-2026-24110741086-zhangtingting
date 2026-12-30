@@ -122,8 +122,9 @@
                                     <input type="hidden" name="bookId" value="${book.id}">
                                     <input type="hidden" name="orderToken" value="${orderToken}">
                                     <label class="form-label mb-0">数量</label>
+                                    <%-- 不设 max 上限：由服务端校验库存并提示"库存不足，当前仅剩 X 本"，便于演示防超卖 --%>
                                     <input type="number" class="form-control" name="quantity" value="1"
-                                           min="1" max="${book.stock}" style="width: 90px;">
+                                           min="1" style="width: 90px;">
                                     <button type="submit" class="btn btn-primary">立即下单</button>
                                 </form>
                             </c:otherwise>
@@ -150,8 +151,8 @@
 
         <div class="card-body p-4">
 
-            <%-- 评价表单：只有“有已完成订单且未评价过”的登录用户才能看到 --%>
-            <c:if test="${canComment}">
+            <%-- 评价表单：有已完成订单即展示；重复评价由后端校验与 uk_user_book 唯一索引拦截并提示 --%>
+            <c:if test="${hasFinishedOrder}">
                 <div class="bg-light rounded p-3 mb-4" id="commentForm">
                     <h6 class="mb-3">评价这本教材</h6>
                     <form action="${pageContext.request.contextPath}/addComment" method="post">

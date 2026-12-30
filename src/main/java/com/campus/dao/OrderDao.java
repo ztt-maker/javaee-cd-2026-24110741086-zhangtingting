@@ -186,6 +186,28 @@ public class OrderDao {
         return false;
     }
 
+    /** 判断某教材是否存在未完成（待确认 status=0）订单，供下架前校验 */
+    public boolean hasPendingOrder(int bookId) {
+        String sql = "SELECT COUNT(*) FROM orders WHERE book_id = ? AND status = 0";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, bookId);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt(1) > 0;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.close(rs, ps, conn);
+        }
+        return false;
+    }
+
     /** 联表查询的公共部分：订单 + 教材名 + 买家名 */
     private String baseSql() {
         return "SELECT o.*, b.name AS book_name, u.name AS buyer_name FROM orders o "

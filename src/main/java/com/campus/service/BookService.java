@@ -1,6 +1,7 @@
 package com.campus.service;
 
 import com.campus.dao.BookDao;
+import com.campus.dao.OrderDao;
 import com.campus.entity.Book;
 
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.List;
 public class BookService {
 
     private final BookDao bookDao = new BookDao();
+    private final OrderDao orderDao = new OrderDao();
 
     public List<Book> findAll() {
         return bookDao.findAll();
@@ -90,10 +92,13 @@ public class BookService {
                 : ServiceResult.fail("该教材已被订单引用，不能删除");
     }
 
-    /** 管理员上下架 */
+    /** 管理员上下架：下架前检查是否存在待确认订单，避免正在交易的教材被下架 */
     public ServiceResult updateStatus(int bookId, int status) {
         if (status != 0 && status != 1) {
             return ServiceResult.fail("不支持的教材状态");
+        }
+        if (status == 0 && orderDao.hasPendingOrder(bookId)) {
+            return ServiceResult.fail("该教材存在未完成订单，不能下架");
         }
         return bookDao.updateStatus(bookId, status)
                 ? ServiceResult.ok(status == 1 ? "教材已上架" : "教材已下架")

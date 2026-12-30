@@ -85,6 +85,9 @@ public class DBUtil {
         }
         Connection conn = DriverManager.getConnection(url, username, password);
         try {
+            // 显式声明隔离级别为 READ_COMMITTED：避免依赖数据库默认值，
+            // 配合 reduceStock 的条件更新（当前读加行锁）保证防超卖，同时减少间隙锁带来的锁竞争
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             conn.setAutoCommit(false);
         } catch (SQLException e) {
             conn.close();

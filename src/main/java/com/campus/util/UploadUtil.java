@@ -6,6 +6,7 @@ import org.apache.commons.fileupload.servlet.ServletFileUpload;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.File;
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
@@ -65,6 +66,16 @@ public class UploadUtil {
                     throw new IllegalArgumentException("只支持 jpg、jpeg、png、gif、bmp、webp 格式的图片");
                 }
 
+                // 文件头（magic number）校验：防止把 .exe 等改名为 .jpg 绕过扩展名检查
+                byte[] head = new byte[12];
+                int len;
+                try (InputStream in = item.getInputStream()) {
+                    len = in.read(head, 0, head.length);
+                }
+                if (!hasValidImageHeader(head, len, ext)) {
+                    throw new IllegalArgumentException("图片内容无效，请上传真实格式的图片文件");
+                }
+
                 // 用“时间戳 + 随机串”重命名，避免中文名和重名问题
                 String stamp = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
                 String random = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
@@ -88,5 +99,33 @@ public class UploadUtil {
             }
         }
         return data;
+    }
+
+    /**
+     * 按扩展名核对图片文件头魔数，防止伪造扩展名上传非图片文件。
+     * 不做完整病毒扫描（课程基线无外部杀毒引擎），但可拦截绝大多数"改后缀"的伪装文件。
+     */
+    private static boolean hasValidImageHeader(byte[] b, int len, String ext) {
+        if (b == null || len < 4) {
+            return false;
+        }
+        int u = 0xFF;
+        switch (ext) {
+            case ".jpg":
+            case ".jpeg":
+                return len >= 3 && (b[0] & u) == 0xFF && (b[1] & u) == 0xD8 && (b[2] & u) == 0xFF;
+            case ".png":
+                return len >= 8 && (b[0] & u) == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47
+                        && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A;
+            case ".gif":
+                return b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8';
+            case ".bmp":
+                return b[0] == 'B' && b[1] == 'M';
+            case ".webp":
+                return len >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                        && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+            default:
+                return false;
+        }
     }
 }

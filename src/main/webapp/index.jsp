@@ -34,6 +34,12 @@
 
 <div class="container mt-4">
 
+    <%-- 操作结果提示（只显示一次，避免重定向到首页时提示丢失或滞留至后续页面） --%>
+    <c:if test="${not empty sessionScope.msg}">
+        <div class="alert alert-info py-2 small">${sessionScope.msg}</div>
+        <c:remove var="msg" scope="session"/>
+    </c:if>
+
     <%-- 搜索区 --%>
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body p-4">
