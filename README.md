@@ -50,6 +50,7 @@ campus-book-trade
 │   ├── 设计/接口清单.md           18 个 Servlet 路径、参数、鉴权与错误提示
 │   ├── 设计/images/               架构图、模块图、时序图、部署图的 PNG 版本
 │   ├── 测试/测试报告.md           测试用例集与执行结果、缺陷与回归记录
+│   ├── 测试/性能测试报告.md       关键接口响应时间测量方法与记录表
 │   └── 答辩/                      答辩 PPT 大纲、演示脚本、AI 使用说明、工程总结报告
 ├── sql/
 │   ├── campus_book_trade.sql    建库建表 + 三条测试账号
@@ -95,7 +96,7 @@ campus-book-trade
 
 - 容器方式：`docker compose up -d --build` → `http://<服务器IP>:8080/campus-book-trade/`
 - 云服务器方式：JDK 8 + Tomcat 9 + MySQL 8，安全组放行 8080
-- 健康检查：`GET /campus-book-trade/health`，正常返回 `{"status":"UP","db":"UP",...}`
+- 健康检查：`GET /campus-book-trade/health`，正常返回 `{"status":"UP","db":"UP","dbCheckMs":...,"jvmMemoryMb":...,"uptimeMs":...}`（含数据库检测耗时与 JVM 系统指标），数据库异常返回 HTTP 503 与 `dbError`
 
 ## 课程设计交付文档
 
