@@ -5,6 +5,8 @@
  * 说明：整个文件可直接全部执行；表名 user / comment 为关键字，SQL 中统一加反引号
  * 约束增强：comment 增加 (user_id, book_id) 唯一索引，将“每人每书仅评价一次”
  *          下沉到数据库，兜底并发场景；orders/book 增加联合索引匹配常用查询
+ * 索引组织：建表后统一用 CREATE INDEX / CREATE UNIQUE INDEX 语句创建二级索引，
+ *          再用 ALTER TABLE 添加外键，与 docs/设计/数据库设计说明书.md 第 4.1 节保持一致
  * ============================================================= */
 
 DROP DATABASE IF EXISTS campus_book_trade;
@@ -28,8 +30,7 @@ CREATE TABLE `user` (
     role        VARCHAR(10) NOT NULL DEFAULT 'student' COMMENT '角色：student学生 admin管理员',
     phone       VARCHAR(20) DEFAULT NULL COMMENT '手机号',
     create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_username (username)
+    PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='用户表';
 
 /* -------------------------------------------------------------
@@ -53,11 +54,7 @@ CREATE TABLE book (
     user_id        INT           NOT NULL COMMENT '发布人ID',
     create_time    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
     status         TINYINT       NOT NULL DEFAULT 1 COMMENT '状态：1上架 0下架',
-    PRIMARY KEY (id),
-    KEY idx_user (user_id),
-    KEY idx_name (name),
-    KEY idx_status_time (status, create_time),
-    CONSTRAINT fk_book_user FOREIGN KEY (user_id) REFERENCES `user` (id)
+    PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='教材表';
 
 /* -------------------------------------------------------------
@@ -74,12 +71,7 @@ CREATE TABLE orders (
     total_price   DECIMAL(10,2) NOT NULL COMMENT '订单总金额',
     status        TINYINT       NOT NULL DEFAULT 0 COMMENT '状态：0待确认 1已完成 2已取消',
     create_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下单时间',
-    PRIMARY KEY (id),
-    KEY idx_buyer (buyer_user_id),
-    KEY idx_book (book_id),
-    KEY idx_buyer_book_status (buyer_user_id, book_id, status),
-    CONSTRAINT fk_orders_book  FOREIGN KEY (book_id)       REFERENCES book (id),
-    CONSTRAINT fk_orders_buyer FOREIGN KEY (buyer_user_id) REFERENCES `user` (id)
+    PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='订单表';
 
 /* -------------------------------------------------------------
@@ -93,13 +85,39 @@ CREATE TABLE `comment` (
     score       TINYINT      NOT NULL DEFAULT 5 COMMENT '评分1-5',
     content     VARCHAR(500) DEFAULT NULL COMMENT '评价内容',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评价时间',
-    PRIMARY KEY (id),
-    KEY idx_book (book_id),
-    KEY idx_user (user_id),
-    UNIQUE KEY uk_user_book (user_id, book_id),
-    CONSTRAINT fk_comment_book FOREIGN KEY (book_id) REFERENCES book (id),
-    CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES `user` (id)
+    PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='评价表';
+
+/* =============================================================
+ * 5. 索引创建（独立 CREATE INDEX 语句，与数据库设计说明书 4.1 节一致）
+ * 先建索引、后加外键，避免 MySQL 为外键列自动创建重复索引
+ * ============================================================= */
+-- user：登录账号唯一索引（高频查询字段 username）
+CREATE UNIQUE INDEX uk_username ON `user` (username);
+
+-- book：书名（教材标题）、发布人、状态+时间联合索引
+CREATE INDEX idx_name ON book (name);
+CREATE INDEX idx_user ON book (user_id);
+CREATE INDEX idx_status_time ON book (status, create_time);
+
+-- orders：买家、教材及"买家+教材+状态"覆盖式联合索引
+CREATE INDEX idx_buyer ON orders (buyer_user_id);
+CREATE INDEX idx_book ON orders (book_id);
+CREATE INDEX idx_buyer_book_status ON orders (buyer_user_id, book_id, status);
+
+-- comment：教材、用户及"每人每书唯一"约束
+CREATE INDEX idx_book ON `comment` (book_id);
+CREATE INDEX idx_user ON `comment` (user_id);
+CREATE UNIQUE INDEX uk_user_book ON `comment` (user_id, book_id);
+
+/* =============================================================
+ * 6. 外键约束（后置，复用上面已创建的索引）
+ * ============================================================= */
+ALTER TABLE book    ADD CONSTRAINT fk_book_user     FOREIGN KEY (user_id)        REFERENCES `user` (id);
+ALTER TABLE orders  ADD CONSTRAINT fk_orders_book   FOREIGN KEY (book_id)        REFERENCES book (id);
+ALTER TABLE orders  ADD CONSTRAINT fk_orders_buyer  FOREIGN KEY (buyer_user_id)  REFERENCES `user` (id);
+ALTER TABLE `comment` ADD CONSTRAINT fk_comment_book FOREIGN KEY (book_id)       REFERENCES book (id);
+ALTER TABLE `comment` ADD CONSTRAINT fk_comment_user FOREIGN KEY (user_id)       REFERENCES `user` (id);
 
 /* =============================================================
  * 测试数据
